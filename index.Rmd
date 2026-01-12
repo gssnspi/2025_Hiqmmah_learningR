@@ -1,0 +1,252 @@
+---
+title: "Learning_R"
+author: "Hiqmmah"
+date: "2026-01-12"
+output: html_document
+---
+
+
+# DATAFRAME
+```{r}
+nss_name <- c("Bryan", "Alex", "Manuel","Elijah")
+nss_age <- c(17, 15, 18, 12)
+
+nss_data <- data.frame(
+  name = nss_name,
+  age = nss_age
+)
+
+nss_names_new <- c("Kofi", "Sekina")
+nss_age_new <- c(23, 4)
+
+nss_data_new <- data.frame(
+  name = nss_names_new,
+  age = nss_age_new
+)
+
+rbind(nss_data, nss_data_new)
+
+nss_data
+nss_data_new
+```
+
+# DIAMOND DATASET
+```{r}
+library(ggplot2)
+library(tidyr)
+library(dplyr)
+
+#Frequency of purchase
+diamonds %>%
+  group_by(cut)%>%
+  summarise("total sales" = n())%>%
+  View()
+  
+#total revenue for each category
+total_revenue <- diamonds %>%
+  group_by(cut) %>% 
+  summarise("total revenue" = sum(price))
+  View(total_revenue)
+  
+#Average revenue for each category
+average_revenue <- diamonds %>%
+    group_by(cut) %>% 
+    summarise("average revenue" = mean(price))
+    View(average_revenue)
+
+#Total sales
+ total_sales <- diamonds %>%
+  group_by(cut) %>% 
+  summarise("total sales" = n(),"total revenue" = sum(price),"average revenue" = mean(price))
+  View(total_sales)
+  
+
+#chart
+  diamonds %>% 
+  ggplot(aes(table, price, colour = cut))+
+    geom_point(alpha = 0.5)+
+    theme(legend.position = "top")
+```
+
+# MANIPULATING DATA
+```{r}
+# import csv file
+library(readr)
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+
+ahies_data <- read.csv("C:/Users/alihi/OneDrive/Desktop/r.classes/AHIES2022Q1_2023Q3_SEC01234_202402.csv")
+View(ahies_data)
+
+# read ahiesdata
+employment <- ahies_data %>%
+  select(quarter, econact, pop_weight) %>%
+  filter(!is.na(econact), econact != "", quarter %in% c("2023Q1", "2023Q2", "2023Q3")) %>%
+  group_by(quarter, econact) %>%
+  summarise(num_count = n(), pop_weight = sum(pop_weight), .groups = "drop")
+View(employment)
+
+# Employed persons 15 years and older by sex, 2022 Q1 to 2023 Q3
+employment_sex <- ahies_data %>%
+  select(econact, s1aq1, s1aq4y, quarter, urbrur, pop_weight) %>%
+  filter(s1aq4y >= 15,
+         econact == "Employed",
+         quarter %in% c("2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3")) %>%
+  rename(sex = s1aq1, Age = s1aq4y) %>%
+  group_by(quarter, sex) %>%
+  summarise(employed_weight = sum(pop_weight), .groups = "drop")
+View(employment_sex)
+
+# Employed persons 15 years and older by locality, 2022 Q1 to 2023 Q3
+employment_locality <- ahies_data %>%
+  select(econact, quarter, urbrur, s1aq4y, pop_weight) %>%
+  filter(econact == "Employed", s1aq4y >= 15,
+         quarter %in% c("2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3")) %>%
+  rename(Age = s1aq4y, locality = urbrur) %>%
+  group_by(quarter, locality) %>%
+  summarise(locality_count = n(), locality_weight = sum(pop_weight), .groups = "drop")
+View(employment_locality)
+
+# unemployment rate by sex, 2022 Q1 to 2023 Q3
+unemployment_rate <- ahies_data %>%
+  select(econact, quarter, pop_weight, s1aq1, s1aq4y) %>%
+  filter(econact %in% c("Unemployed", "Employed"), s1aq4y >= 15,
+         quarter %in% c("2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3")) %>%
+  rename(sex = s1aq1, Age = s1aq4y) %>%
+  group_by(econact, quarter, sex) %>%
+  summarise(total = sum(pop_weight), .groups = "drop") %>%
+  pivot_wider(names_from = econact, values_from = total) %>%
+  mutate(unemployment_rate = (Unemployed / (Unemployed + Employed)) * 100)
+View(unemployment_rate)
+
+# unemployment rate for Both sexes
+employment_both_sexes <- ahies_data %>%
+  select(econact, s1aq4y, quarter, pop_weight) %>%
+  filter(s1aq4y >= 15,
+         econact == "Employed",
+         quarter %in% c("2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3")) %>%
+  rename(Age = s1aq4y) %>%
+  group_by(quarter) %>%
+  summarise(employed_weight = sum(pop_weight), .groups = "drop")
+View(employment_both_sexes)
+
+# Data Visualization
+library(ggplot2)
+library(scales)
+
+# Employed persons by sex
+ggplot() +
+  geom_col(data = employment_sex, 
+           mapping = aes(x = quarter, y = employed_weight, fill = sex), 
+           position = "stack") +
+  labs(x = "Quarter", y = "Population") +
+  scale_fill_manual(values = c("Female" = "#F66068", "Male" = "#206095")) +
+  theme_minimal() +
+  theme(legend.position = "top")
+
+# Employed persons by locality
+ggplot() +
+  geom_col(data = employment_locality, 
+           mapping = aes(x = quarter, y = locality_weight, fill = locality), 
+           position = "stack") +
+  geom_text(data = employment_locality, 
+            aes(x = quarter,
+                y = locality_weight,
+                label = round(locality_weight/1000000,2),
+                group = locality),  
+            position = position_stack(vjust = 0.5),
+            color = "white",
+            size = 3.0) +
+  labs(x = "Quarter", y = "Population") +
+  scale_fill_manual(values = c("Urban" = "#871A5B", "Rural" = "#22D0B6")) +
+  scale_y_continuous(labels = label_number(scale_cut = cut_short_scale()),
+                     limits = c(0, 40000000)) +
+  theme_minimal() +
+  theme(legend.position = "top")
+```
+
+
+# READING DATA AND LOADING DATA
+```{r}
+#Reading and loading data 
+View(UCBAdmissions)        # view the dataset
+write.csv(UCBAdmissions, 
+          file="C:/Users/alihi/OneDrive/Desktop/R.projects/UCBAdmissions.csv")
+getwd()
+
+#Read/import csv data
+admission_data <- read.csv("C:/Users/alihi/OneDrive/Desktop/R.projects/UCBAdmissions.csv")
+View(admission_data)
+
+library(dplyr)
+#Frequency < 200 
+admission_data %>% 
+  filter(Freq < 200)
+
+#Total applications to the school
+total_applications <- admission_data %>% 
+  summarise(Total = sum(Freq))
+
+total_applications
+
+#How many female applications and male applications?
+applications_by_gender <- admission_data %>% 
+  group_by(Gender) %>% 
+  summarise(Total = sum(Freq))
+
+applications_by_gender
+
+#Number of females & males rejected
+rejected_by_gender <- admission_data %>% 
+  filter(Admit == "Rejected") %>% 
+  group_by(Gender) %>% 
+  summarise(Rejected_Total = sum(Freq))
+
+rejected_by_gender
+
+#Number of males admitted to EACH department
+males_admitted_by_dept <- admission_data %>% 
+  filter(Gender == "Male", Admit == "Admitted") %>% 
+  group_by(Dept) %>% 
+  summarise(Males_Admitted = sum(Freq))
+
+males_admitted_by_dept
+
+#Mean admitted application (overall)
+mean_admitted <- admission_data %>% 
+  filter(Admit == "Admitted") %>% 
+  summarise(Mean_Admitted = mean(Freq))
+
+mean_admitted
+
+#Mean admitted application BY SEX
+mean_admitted_by_gender <- admission_data %>% 
+  filter(Admit == "Admitted") %>% 
+  group_by(Gender) %>% 
+  summarise(Mean_Admitted = mean(Freq))
+
+mean_admitted_by_gender
+```
+
+
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
